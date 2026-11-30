@@ -2,9 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [{ "type": "host", "value": "star-hopper-eosin.vercel.app" }],
-      "destination": "https://zoryanyi-strybun.vercel.app/:path*",
+      "destination": "https://zoryanyi-strybun.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path+",
+      "has": [{ "type": "host", "value": "star-hopper-eosin.vercel.app" }],
+      "destination": "https://zoryanyi-strybun.vercel.app/:path+",
       "permanent": true
     }
   ]
