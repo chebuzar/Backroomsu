@@ -237,10 +237,18 @@ test.describe('Star Hopper', () => {
     const cdp = await page.context().newCDPSession(page);
     const pt = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
-    await page.waitForTimeout(250);
-    const y1 = ((await state(page)).player as { y: number }).y;
+    // Software rendering can be slow, so poll for the jump instead of a fixed wait.
+    let maxY = y0;
+    await expect
+      .poll(
+        async () => {
+          maxY = Math.max(maxY, ((await state(page)).player as { y: number }).y);
+          return maxY;
+        },
+        { timeout: 15_000, intervals: [50] },
+      )
+      .toBeGreaterThan(y0 + 0.5);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    expect(y1).toBeGreaterThan(y0 + 0.5);
     // Pause button sits inside the safe area and works by touch.
     await page.getByTestId('pause').tap();
     await expect(page.getByTestId('resume')).toBeVisible();
