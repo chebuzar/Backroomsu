@@ -57,8 +57,14 @@ body {
   z-index: 2;
 }
 
-#ui > * {
+/* Overlay layers let touches through; only real controls catch them. */
+.hud .icon-btn,
+.rotate {
   pointer-events: auto;
+}
+.toast,
+.hint {
+  pointer-events: none;
 }
 
 button {
@@ -975,4 +981,7 @@ input[type='range'] {
 .level-card > *,
 .victory > * {
   flex-shrink: 0;
+}
+.hud .top-bar > :not(.icon-btn) {
+  pointer-events: none;
 }
