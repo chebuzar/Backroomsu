@@ -30,11 +30,13 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['icons/*.png', 'icons/*.svg'],
+      includeAssets: ['icons/*.png', 'icons/*.svg', 'og-image.png', 'robots.txt', 'sitemap.xml'],
       manifest: {
-        name: 'Star Hopper',
-        short_name: 'Star Hopper',
-        description: 'Low-poly neon 3D platformer',
+        name: 'Зоряний стрибун — Star Hopper',
+        short_name: 'Зоряний стрибун',
+        description: 'Безкоштовний 3D-платформер у браузері: 12 рівнів, 3 боси, скіни.',
+        lang: 'uk',
+        categories: ['games', 'entertainment'],
         theme_color: '#0b0820',
         background_color: '#0b0820',
         display: 'fullscreen',

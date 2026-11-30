@@ -1,6 +1,6 @@
 # Зоряний стрибун · Star Hopper
 
-**Грати онлайн: https://star-hopper-eosin.vercel.app/**
+**Грати онлайн: https://zoryanyi-strybun.vercel.app/**
 
 Повноцінний 3D-платформер для браузера в стилі low-poly з неоновим освітленням.
 Маленький робот-астронавт Піп стрибає між планетами й космічними станціями, щоб повернути
@@ -110,6 +110,18 @@ jobs:
 3. Або з терміналу: `npx vercel` (перший раз) і `npx vercel --prod`.
 
 > Сервіс-воркер (офлайн-режим) працює лише через HTTPS — обидва варіанти його надають.
+
+## Пошук у Google / Bing
+
+Сайт підготовлено до індексації: заголовок і опис українською, `robots.txt`, `sitemap.xml`,
+канонічна адреса, структуровані дані schema.org (`VideoGame`) і картинка-превʼю
+`og-image.png` (1200×630) для посилань у месенджерах і соцмережах (генерується
+`scripts/og-image.mjs`).
+
+Щоб гра швидше з'явилася в пошуку, додайте сайт у
+[Google Search Console](https://search.google.com/search-console) (тип «Префікс URL»,
+підтвердження HTML-тегом) і надішліть `sitemap.xml`; у [Bing Webmaster Tools](https://www.bing.com/webmasters)
+сайт можна імпортувати з Google Search Console.
 
 ## Як встановити гру на iPad
 

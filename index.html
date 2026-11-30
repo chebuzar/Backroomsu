@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="uk">
   <head>
     <meta charset="UTF-8" />
     <!-- No zoom, cover the notch area (safe-area insets are handled in CSS). -->
@@ -12,19 +12,72 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Star Hopper" />
+    <meta name="apple-mobile-web-app-title" content="Зоряний стрибун" />
     <meta name="format-detection" content="telephone=no" />
-    <meta name="description" content="Star Hopper — a low-poly neon 3D platformer. Jump between planets and bring back the stolen energy cores." />
+    <title>Зоряний стрибун (Star Hopper) — безкоштовний 3D-платформер у браузері</title>
+    <meta
+      name="description"
+      content="Зоряний стрибун — безкоштовна 3D-гра-платформер у браузері без встановлення. Робот-астронавт стрибає між планетами, 12 рівнів, 3 боси, скіни. Працює на iPad, телефоні, ПК і з геймпадом."
+    />
+    <meta
+      name="keywords"
+      content="зоряний стрибун, star hopper, 3d платформер, гра в браузері, безкоштовна гра, гра для ipad, онлайн гра, платформер, космос, робот, browser game, 3d platformer"
+    />
+    <link rel="canonical" href="https://zoryanyi-strybun.vercel.app/" />
+    <meta name="robots" content="index, follow" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <title>Star Hopper</title>
+    <!-- Link previews (Telegram, Viber, Facebook, X, iMessage…) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Зоряний стрибун" />
+    <meta property="og:title" content="Зоряний стрибун — 3D-платформер у браузері" />
+    <meta
+      property="og:description"
+      content="Стрибай між планетами, збирай енергоядра й перемагай босів. Безкоштовно, без встановлення — на iPad, телефоні та ПК."
+    />
+    <meta property="og:url" content="https://zoryanyi-strybun.vercel.app/" />
+    <meta property="og:image" content="https://zoryanyi-strybun.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Зоряний стрибун — 3D-платформер у браузері" />
+    <meta name="twitter:image" content="https://zoryanyi-strybun.vercel.app/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Зоряний стрибун",
+        "alternateName": "Star Hopper",
+        "url": "https://zoryanyi-strybun.vercel.app/",
+        "image": "https://zoryanyi-strybun.vercel.app/og-image.png",
+        "description": "Безкоштовний 3D-платформер у браузері: робот-астронавт повертає вкрадені енергоядра. 12 рівнів, 3 боси, магазин скінів.",
+        "genre": ["Platformer", "Action", "Adventure"],
+        "gamePlatform": ["Web browser", "iPad", "Android", "Windows", "macOS"],
+        "applicationCategory": "Game",
+        "operatingSystem": "Any",
+        "inLanguage": ["uk", "en", "de"],
+        "playMode": "SinglePlayer",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
   </head>
   <body>
     <canvas id="game" aria-label="game"></canvas>
     <div id="ui"></div>
     <div id="boot" class="boot">
       <div class="boot-logo"><span class="boot-star">✦</span></div>
+      <h1 class="boot-title">Зоряний стрибун</h1>
+      <p class="boot-text">
+        Безкоштовний 3D-платформер у браузері. Допоможи роботу-астронавту Піпу повернути вкрадені енергоядра:
+        12 рівнів у трьох світах, боси, приховані ядра й магазин скінів.
+      </p>
       <div class="boot-bar"><div class="boot-fill"></div></div>
+      <noscript><p class="boot-text">Для гри потрібен JavaScript.</p></noscript>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

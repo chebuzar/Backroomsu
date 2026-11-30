@@ -998,3 +998,18 @@ input[type='range'] {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
 }
+.boot-title {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 52px);
+  font-weight: 800;
+  text-align: center;
+  background: linear-gradient(180deg, #ffffff 0%, #a9f8ff 45%, #ff8ff0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.boot .boot-text {
+  max-width: 560px;
+  margin: 0;
+  line-height: 1.5;
+}
