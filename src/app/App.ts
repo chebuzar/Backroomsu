@@ -150,6 +150,13 @@ export class App {
       if (hidden && this.state === 'playing') this.pause();
       this.lastTime = performance.now();
     });
+    // Leaving pointer lock (Esc on desktop) pauses the game, like most PC games.
+    let wasLocked = false;
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === this.renderer.canvas;
+      if (wasLocked && !locked && this.state === 'playing') this.pause();
+      wasLocked = locked;
+    });
     window.addEventListener('resize', () => this.resize());
     window.visualViewport?.addEventListener('resize', () => this.resize());
     // Unlock audio on the first gesture (Safari requirement); retried on later gestures if needed.
@@ -261,6 +268,7 @@ export class App {
       this.input.playing = true;
       this.ui.hud.setVisible(true);
       this.ui.hud.setBoss(null, 0);
+      this.ui.hud.toast(t(`level.${meta.id}`));
       this.updateTouchVisibility();
       void this.requestWakeLock();
     } catch (err) {
@@ -371,15 +379,17 @@ export class App {
     this.frames++;
     const input = this.input.poll(dt);
 
-    if (this.state === 'playing' && this.sim && this.view) {
+    const state = this.state;
+    if (state === 'playing' && this.sim && this.view) {
       if (input.pausePressed) this.pause();
       else this.updateGame(dt, input);
-    } else if (this.state === 'menu') {
+    } else if (state === 'menu') {
       this.menuScene.update(dt, this.renderer.camera);
-    } else if ((this.state === 'paused' || this.state === 'victory') && this.view) {
+    } else if ((state === 'paused' || state === 'victory') && this.view) {
       this.view.update(0, this.renderer.camera.position);
+      // Esc / Start toggles back – but only from the pause menu itself (not its settings page).
+      if (state === 'paused' && input.pausePressed && this.ui.screenId === 'pause') this.resume();
     }
-    if (this.state === 'paused' && input.pausePressed) this.resume();
 
     this.particles.update(this.state === 'paused' ? 0 : dt);
     this.renderer.render();
@@ -426,6 +436,7 @@ export class App {
       vel: sim.motor.vel,
       grounded: sim.motor.grounded,
       wide: !!boss && boss.active,
+      focus: boss && boss.active ? { x: boss.pos.x, z: boss.pos.z } : null,
     };
     this.rig.update(dt, camTarget, { yaw: input.lookYaw, pitch: input.lookPitch }, (o, d, r, m) =>
       sim.physics.sphereCast(o, d, r, m),

@@ -685,7 +685,7 @@ input[type='range'] {
 }
 .boss-bar {
   position: absolute;
-  top: calc(16px + var(--sat));
+  top: calc(66px + var(--sat));
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, 50vw);
@@ -710,6 +710,7 @@ input[type='range'] {
   position: absolute;
   left: 50%;
   top: calc(72px + var(--sat));
+  z-index: 1;
   transform: translateX(-50%);
   max-width: min(640px, 80vw);
   padding: 12px 20px;

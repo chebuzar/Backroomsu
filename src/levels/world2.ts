@@ -138,7 +138,7 @@ export function w2l2(): LevelDef {
 }
 
 export function w2l3(): LevelDef {
-  const b = new LevelBuilder('w2l3', 2, 2, 'ice', { par: 150, gravity: 0.8 });
+  const b = new LevelBuilder('w2l3', 2, 2, 'ice', { par: 175, gravity: 0.8 });
   b.start(9, 9)
     .decor('iceSpike', -3.4, 0, 3.4)
     .decor('antenna', 3.4, 0, -3.4)
@@ -177,7 +177,15 @@ export function w2l3(): LevelDef {
   b.n(2.5, 1, 3.5, 3.5, 2, ICE).c().n(2.5, 1, 3.5, 3.5, -2, ICE).c().n(2.5, 1, 3.5, 3.5, 2, ICE).c();
   // Core 3 on a frozen needle next to the stairs.
   b.push().p(-4.5, 3.8, 0, 1.6, 1.6, { kind: 'ice', h: 12 }).core().pop();
-  b.n(2.5, 0, 12, 11, 0, ICE)
+
+  // Aurora ridge: crumbling floes, a spike-ball rink and one more bounce.
+  b.n(2.5, 0, 7, 7, 0, ICE).checkpoint(0, 0).c(2, 1, 2);
+  b.cn(1.8, 0.4, 2.6, 2.6).c().cn(1.8, 0.4, 2.6, 2.6).c().cn(1.8, 0.4, 2.6, 2.6).c();
+  b.n(1.8, 0, 10, 10, 0, ICE).spiker([-4, 0, 0], [4, 0, 0], 3).ring(8, 3.6, 1).hopper(3, 3);
+  b.n(2, 0, 4, 4, 0, { kind: 'bounce' });
+  b.n(1.2, 6.2, 6, 6, 0, ICE).c().drone([-2.5, 1.5, 0], [2.5, 1.5, 0], 2.2);
+  b.mn(1.5, 7, 0, 3.4, 3.4, 2.4, 0.8).c(0, 1, -3.5);
+  b.n(1.5, 0, 12, 11, 0, ICE)
     .goal(0, 2)
     .ring(10, 3.8, 1)
     .decor('iceSpike', -4.5, 0, 4, 1.3)

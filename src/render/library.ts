@@ -48,7 +48,7 @@ export class Library {
     pole: this.geo(new CylinderGeometry(0.07, 0.1, 2.2, 6)),
     poleBase: this.geo(new CylinderGeometry(0.45, 0.6, 0.25, 8)),
     beacon: this.geo(new OctahedronGeometry(0.22, 0)),
-    beam: this.geo(new CylinderGeometry(0.25, 0.25, 1, 8, 1, true)),
+    beam: this.geo(new CylinderGeometry(0.12, 0.12, 1, 8, 1, true)),
     portalRing: this.geo(new TorusGeometry(1.35, 0.14, 6, 32)),
     portalDisc: this.geo(new CircleGeometry(1.3, 32)),
     portalBase: this.geo(new CylinderGeometry(1.7, 2.0, 0.3, 10)),
@@ -128,7 +128,7 @@ export class Library {
     ),
     laser: this.mat(glowMaterial('#ff2a4a', 3, true)),
     laserWarn: this.mat(glowMaterial('#ff2a4a', 0.7, true)),
-    beam: this.mat(glowMaterial('#3dff8f', 0.5, true)),
+    beam: this.mat(glowMaterial('#3dff8f', 0.22, true)),
     electric: this.mat(glowMaterial('#8fd8ff', 2.6, true)),
     electricOff: this.mat(new MeshStandardNodeMaterial({ color: '#1f2a3a', roughness: 0.4, metalness: 0.6 })),
     bolt: this.mat(glowMaterial('#ff4fd8', 3)),
@@ -183,7 +183,8 @@ export class Library {
     const s = smoothstep(0.45, 0.55, v.fract());
     m.colorNode = mix(tslColor(new Color(base)), tslColor(new Color(stripe)), s);
     m.emissiveNode = tslColor(new Color(stripe)).mul(s.mul(0.35));
-    return this.mat(m);
+    // Owned (and disposed) by the LevelView that requested it.
+    return m;
   }
 
   // --- Factories ---------------------------------------------------------------
@@ -277,8 +278,8 @@ export class Library {
     beacon.position.y = 2.45;
     beacon.name = 'beacon';
     const beam = new Mesh(this.g.beam, this.m.beam);
-    beam.scale.set(1, 6, 1);
-    beam.position.y = 3;
+    beam.scale.set(1, 5, 1);
+    beam.position.y = 5.2;
     beam.visible = false;
     beam.name = 'beam';
     grp.add(beam);

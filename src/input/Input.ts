@@ -197,7 +197,7 @@ export class InputManager {
       if (!this.playing && this.onMenuNav) {
         this.navCooldown -= dt;
         if (edge(0)) this.onMenuNav('confirm');
-        else if (edge(1) || edge(9)) this.onMenuNav('back');
+        else if (edge(1)) this.onMenuNav('back');
         else if (this.navCooldown <= 0) {
           const ny = btn(12) || gy < -0.6 ? 'up' : btn(13) || gy > 0.6 ? 'down' : null;
           const nx = btn(14) || gx < -0.6 ? 'left' : btn(15) || gx > 0.6 ? 'right' : null;

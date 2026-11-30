@@ -44,6 +44,7 @@ async function main(): Promise<void> {
       state: () => app.debugState(),
       autopilot: (on: boolean) => app.enableAutopilot(on),
       start: (id: string) => app.startLevel(id),
+      memory: () => ({ ...renderer.renderer.info.memory }),
     };
   }
   setTimeout(() => boot.classList.add('done'), 150);

@@ -17,7 +17,7 @@ import {
   type Material,
   type Scene,
 } from 'three/webgpu';
-import type { LevelDef, SolidDef } from '../sim/levelTypes';
+import type { LevelDef, SolidDef, ThemeId } from '../sim/levelTypes';
 import type { LevelSim } from '../sim/LevelSim';
 import type { SimEvent } from '../sim/simTypes';
 import { FEET_OFFSET } from '../sim/constants';
@@ -37,6 +37,12 @@ interface EnemyView {
 }
 
 const UP = new Vector3(0, 1, 0);
+
+const CRUMBLE_COLORS: Record<ThemeId, { top: string; side: string; under: string }> = {
+  moon: { top: '#c9a27a', side: '#8a6040', under: '#5a3a24' },
+  ice: { top: '#bfe6ff', side: '#6a9cc4', under: '#3a5f86' },
+  factory: { top: '#a86a3a', side: '#6a3a1f', under: '#3a1f10' },
+};
 
 /**
  * Builds every visual for a level from its definition and keeps it in sync with the
@@ -393,10 +399,17 @@ export class LevelView {
     const colors = crusher
       ? { top: '#2c2e38', side: '#e8b400', under: '#ff3a3a' }
       : crumble
-        ? { top: '#c9a27a', side: '#8a6040', under: '#5a3a24' }
+        ? CRUMBLE_COLORS[this.def.theme]
         : { top: theme.metal, side: theme.metalSide, under: theme.under };
     lit.slab(top, size.x, size.y, size.z, 0, colors, { bevel: 0.12 });
-    glow.trim(top, size.x, size.z, 0, crusher ? '#ff3a3a' : crumble ? '#ffb070' : theme.accent, 0.08);
+    glow.trim(
+      top,
+      size.x,
+      size.z,
+      0,
+      crusher ? '#ff3a3a' : crumble ? (this.def.theme === 'ice' ? '#bff8ff' : '#ffb070') : theme.accent,
+      0.08,
+    );
     if (crusher) {
       // Glowing danger stripe on the bottom face.
       glow.box([0, -size.y / 2 - 0.02, 0], size.x * 0.8, 0.04, size.z * 0.8, 0, '#ff2a2a');

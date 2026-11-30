@@ -6,7 +6,7 @@ import type { LevelDef } from '../sim/levelTypes';
 const MET = { kind: 'metal' } as const;
 
 export function w3l1(): LevelDef {
-  const b = new LevelBuilder('w3l1', 3, 0, 'factory', { par: 130 });
+  const b = new LevelBuilder('w3l1', 3, 0, 'factory', { par: 155 });
   b.start(9, 9, 'metal')
     .decor('tank', -3.2, 0, -3.2)
     .decor('lamp', 3.4, 0, -3.4)
@@ -54,6 +54,16 @@ export function w3l1(): LevelDef {
   b.n(2.2, 0, 4, 14, 0, { conveyor: [0, 4] }).line(4, [0, 1, -5], [0, 1, 5]);
   // Core 3: under the end of the belt on a ledge, climb back via a lift.
   b.push().nx(1, 2.2, -3.5, 3.4, 3.4, 4, MET).core().lift(1.2, 3.5, 3, 3, 2, 1).pop();
+
+  // Smelter walkway: alternating electric strips and a hopper pit.
+  b.n(2, 0, 8, 12, 0, MET)
+    .electric(0, -3, 8, 2.5, 3, 1.4, 0)
+    .electric(0, 3, 8, 2.5, 3, 1.4, 0.5)
+    .line(4, [0, 1, -5], [0, 1, 5]);
+  b.n(1.5, 0, 9, 9, 0, MET).checkpoint(0, -3).hopper(-2.5, 1).hopper(2.5, 2.5);
+  b.push().nx(1, 3, 1, 2.2, 2.2, 0, MET).turret(0, 0, 2.6, 15).pop();
+  b.mnx(-1, 1.5, 8, 0.5, 3.4, 3.4, 2.4, 0.8).c(4, 1, 0);
+  b.nx(-1, 1.5, 0, 6, 6, 0, MET).c();
   b.n(2.5, 0, 12, 11, 0, MET)
     .goal(0, 2)
     .ring(10, 3.8, 1)
@@ -64,7 +74,7 @@ export function w3l1(): LevelDef {
 }
 
 export function w3l2(): LevelDef {
-  const b = new LevelBuilder('w3l2', 3, 1, 'factory', { par: 150 });
+  const b = new LevelBuilder('w3l2', 3, 1, 'factory', { par: 175 });
   b.start(9, 9, 'metal')
     .decor('lamp', -3.4, 0, -3.4)
     .decor('tank', 3.2, 0, -3.2)
@@ -106,6 +116,12 @@ export function w3l2(): LevelDef {
   b.n(1.5, 0, 6, 12, 0, MET).curtain(0, 0, 6, 'x', 3.4, 1.6, 0.25).line(4, [0, 1, -5], [0, 1, 5]);
   // Core 3: floating platform beside the shaft (dash across).
   b.push().nx(-1, 6, 0.5, 2.6, 2.6, 0, MET).core().pop();
+
+  // Beam plaza, a helping belt and a last curtain.
+  b.n(1.5, 0, 10, 10, 0, MET).sweep(0, 0.6, 0, 4.8, 1.4).checkpoint(-3.6, -3.6).ring(8, 3.4, 1);
+  b.n(1.5, 0, 4, 12, 0, { conveyor: [0, 3] }).line(4, [0, 1, -4.5], [0, 1, 4.5]);
+  b.n(1.5, 0, 6, 10, 0, MET).curtain(0, 0, 6, 'x', 3, 1.4, 0.4).drone([-2.5, 1.5, 3.5], [2.5, 1.5, 3.5], 2.2);
+  b.n(2.5, 1, 4, 4, 0, MET).c().n(2.5, 1, 4, 4, 0, MET).c();
   b.n(2.5, 0, 12, 11, 0, MET)
     .goal(0, 2)
     .ring(10, 3.8, 1)
@@ -115,7 +131,7 @@ export function w3l2(): LevelDef {
 }
 
 export function w3l3(): LevelDef {
-  const b = new LevelBuilder('w3l3', 3, 2, 'factory', { par: 175 });
+  const b = new LevelBuilder('w3l3', 3, 2, 'factory', { par: 200 });
   b.start(9, 9, 'metal')
     .decor('tank', -3.2, 0, -3.2)
     .decor('pipe', 3, 0, -3, 1)
@@ -161,6 +177,15 @@ export function w3l3(): LevelDef {
   b.n(1.5, 0, 6, 6, 0, MET).drone([-2, 1.5, 0], [2, 1.5, 0], 2);
   // Core 3: across a wide gap (double jump + dash).
   b.push().nx(1, 7.5, 0, 2.6, 2.6, 0, MET).core().pop();
+
+  // Forge heart: bounce up past a laser curtain, then crumbling grates.
+  b.n(2, 0, 8, 8, 0, MET).checkpoint(0, 0).hopper(2.5, 2.5);
+  b.n(2, 0, 4, 4, 0, { kind: 'bounce' });
+  b.n(1.2, 6.2, 6, 12, 0, MET)
+    .curtain(0, 1, 6, 'x', 3.2, 1.5, 0)
+    .line(3, [0, 1, -5], [0, 1, -2])
+    .spiker([-2.2, 0, 4], [2.2, 0, 4], 2.2);
+  b.cn(1.6, 0, 2.6, 2.6).c().cn(1.6, -1, 2.6, 2.6).c();
   b.n(2.5, 1, 4, 4, 0, MET).c().n(2.5, 1, 4, 4, 0, MET).c();
   b.n(2.5, 0, 12, 11, 0, MET)
     .goal(0, 2)

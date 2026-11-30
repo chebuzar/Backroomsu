@@ -14,6 +14,8 @@ export interface CameraTarget {
   grounded: boolean;
   /** Larger framing for boss arenas. */
   wide: boolean;
+  /** Optional point of interest (the boss) the camera keeps in front of the hero. */
+  focus?: { x: number; z: number } | null;
 }
 
 /** Sphere-cast from origin along dir; returns the free distance. */
@@ -60,8 +62,16 @@ export class CameraRig {
     this.pitch = clamp(this.pitch + look.pitch, -0.35, 1.25);
 
     const speed = Math.hypot(t.vel.x, t.vel.z);
-    // Auto-follow: gently swing behind the direction of travel after a short idle period.
-    if (this.manualTimer > 1.0 && speed > 2.5) {
+    if (t.focus && this.manualTimer > 0.8) {
+      // Boss fights: keep the boss in view by placing the camera opposite to it.
+      const dx = t.focus.x - t.pos.x;
+      const dz = t.focus.z - t.pos.z;
+      if (Math.hypot(dx, dz) > 1.5) {
+        const want = Math.atan2(dx, dz) + Math.PI;
+        this.yaw += angleDelta(this.yaw, want) * dampFactor(2.2, dt);
+      }
+    } else if (this.manualTimer > 1.0 && speed > 2.5) {
+      // Auto-follow: gently swing behind the direction of travel after a short idle period.
       const travelYaw = Math.atan2(t.vel.x, t.vel.z) + Math.PI;
       const d = angleDelta(this.yaw, travelYaw);
       // Do not whip around when running towards the camera.
