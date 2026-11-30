@@ -345,6 +345,24 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A blinking wall of horizontal laser beams across the path (too tall to jump over). */
+  curtain(
+    dx: number,
+    dz: number,
+    width: number,
+    axis: 'x' | 'z',
+    period = 3,
+    onTime = 1.5,
+    phase = 0,
+    height = 4.6,
+  ): this {
+    for (let y = 0.45; y <= height; y += 0.95) {
+      if (axis === 'x') this.gate([dx - width / 2, y, dz], [dx + width / 2, y, dz], period, onTime, phase);
+      else this.gate([dx, y, dz - width / 2], [dx, y, dz + width / 2], period, onTime, phase);
+    }
+    return this;
+  }
+
   /** Rotating laser beam at `dy` above the cursor top. */
   sweep(dx: number, dy: number, dz: number, length: number, speed = 1.2, phase = 0): this {
     this.def.lasers.push({ type: 'sweep', pivot: this.rel([dx, dy, dz]), length, speed, phase });

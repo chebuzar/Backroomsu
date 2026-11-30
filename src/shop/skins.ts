@@ -153,5 +153,5 @@ export const getSkin = (id: string): Skin => SKINS.find((s) => s.id === id) ?? S
 export const REWARD = {
   perCrystal: 1,
   perCore: 30,
-  perStar: 20,
+  perStar: 25,
 } as const;

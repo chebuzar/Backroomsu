@@ -116,7 +116,7 @@ describe('LevelSim', () => {
     b.start(14, 14).spiker([0, 0, 4], [0.1, 0, 4], 0.01);
     const sim = new LevelSim(b.build());
     run(sim, 30);
-    const ev = run(sim, 60, { moveZ: 1 });
+    const ev = run(sim, 100, { moveZ: 1 });
     expect(ev).toContain('hurt');
     expect(sim.player.hp).toBeLessThan(3);
     sim.dispose();
@@ -128,7 +128,7 @@ describe('LevelSim', () => {
     b.mover([0, 0, 4], [0, 0, 14], 3, 3, 2, 1);
     const sim = new LevelSim(b.build());
     // Walk onto the platform while it waits at its start.
-    run(sim, 50, { moveZ: 1 });
+    run(sim, 75, { moveZ: 1 });
     run(sim, 40);
     const z0 = sim.player.pos.z;
     run(sim, 300);

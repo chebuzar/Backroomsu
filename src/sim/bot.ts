@@ -93,8 +93,8 @@ export class Autopilot {
     if (here >= 0) {
       if (here !== this.lastNode) this.stuckTime = 0;
       this.lastNode = here;
-      // Never go backwards unless we respawned behind.
-      if (here + 1 > this.i || here + 1 < this.i - 1) this.i = here + 1;
+      // The next target is always the node after the one we stand on (also after respawning).
+      this.i = here + 1;
       this.maxNode = Math.max(this.maxNode, here);
     }
     this.stuckTime += 1 / 120;
@@ -156,7 +156,11 @@ export class Autopilot {
       const fx = p.x + (out.moveX / sp) * look;
       const fz = p.z + (out.moveZ / sp) * look;
       const below = sim.raycast({ x: fx, y: feet + 0.3, z: fz }, { x: 0, y: -1, z: 0 }, 1.3);
-      const ledge = below === null && !this.inside(tr, fx, fz, 0);
+      const ledge =
+        (below === null && !this.inside(tr, fx, fz, 0)) ||
+        this.hazardAt(sim, fx, fz, feet) ||
+        this.enemyAhead(sim, out) ||
+        this.sweepIncoming(sim, feet);
       const needRise = rise > 0.3 && edge < 2.2;
       const standingStill = Math.hypot(m.vel.x, m.vel.z) < 0.5 && this.stuckTime > 1.2 && !overTarget;
       if ((ledge || needRise || standingStill) && this.jumpCooldown <= 0) {
@@ -166,8 +170,8 @@ export class Autopilot {
         this.jumpCooldown = 0.3;
         if (standingStill) this.stuckTime = 0;
       }
-    } else if (!overTarget) {
-      // Airborne: decide on double jump / dash to reach the target.
+    } else if (!overTarget && !(cur && this.inside(cur, p.x, p.z, 0) && feet > cur.top - 0.5 && edge > 2.5)) {
+      // Airborne (and no longer above the platform we left): double jump / dash to reach the target.
       const fallingOrApex = m.vel.y < 1.5;
       const needHeight = rise > -0.3;
       if (fallingOrApex && m.airJumps > 0 && (needHeight || edge > 2.5)) {
@@ -179,6 +183,54 @@ export class Autopilot {
       }
     }
     return out;
+  }
+
+  /** Floor hazard (spikes / live electric plate) at a point in front of us. */
+  private hazardAt(sim: LevelSim, x: number, z: number, feet: number): boolean {
+    for (const h of sim.hazards) {
+      if (!(h.active || h.warn > 0.2)) continue;
+      const hp = h.def.pos;
+      if (Math.abs(hp.y - feet) > 1.5) continue;
+      if (Math.abs(x - hp.x) < h.def.size.x / 2 + 0.4 && Math.abs(z - hp.z) < h.def.size.z / 2 + 0.4)
+        return true;
+    }
+    return false;
+  }
+
+  /** A rotating beam is about to sweep through us: hop over it. */
+  private sweepIncoming(sim: LevelSim, feet: number): boolean {
+    const p = sim.player.pos;
+    for (const l of sim.lasers) {
+      if (l.def.type !== 'sweep') continue;
+      const pv = l.def.pivot;
+      if (Math.abs(pv.y - feet) > 1.5) continue;
+      const r = Math.hypot(p.x - pv.x, p.z - pv.z);
+      if (r > l.def.length + 0.6) continue;
+      const phi = Math.atan2(p.z - pv.z, p.x - pv.x);
+      const theta = Math.atan2(l.b.z - pv.z, l.b.x - pv.x);
+      const d = Math.atan2(Math.sin(phi - theta), Math.cos(phi - theta)) * Math.sign(l.def.speed);
+      const lead = Math.abs(l.def.speed) * 0.28 + 0.25 / Math.max(1, r);
+      if (d > 0 && d < lead) return true;
+    }
+    return false;
+  }
+
+  /** An enemy close in front: jump over it (or onto it). */
+  private enemyAhead(sim: LevelSim, out: MotorInput): boolean {
+    const p = sim.player.pos;
+    const feet = p.y - FEET_OFFSET;
+    const ml = Math.hypot(out.moveX, out.moveZ);
+    if (ml < 0.1) return false;
+    for (const e of sim.enemies) {
+      if (!e.alive || e.type === 'turret') continue;
+      const dx = e.pos.x - p.x;
+      const dz = e.pos.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 2.6 || d < 0.01) continue;
+      if (Math.abs(e.pos.y - feet) > 2.2) continue;
+      if ((dx * out.moveX + dz * out.moveZ) / (d * ml) > 0.35) return true;
+    }
+    return false;
   }
 
   private steer(sim: LevelSim, out: MotorInput, x: number, z: number, speed: number): MotorInput {
@@ -207,13 +259,18 @@ export class Autopilot {
       const dTotal = Math.hypot(tr.x - p.x, tr.z - p.z);
       if (dHere < 3.2 && dHere + dTarget < dTotal + 3) return true;
     }
-    for (const h of sim.hazards) {
-      if (h.def.kind !== 'electric' || !(h.active || h.warn > 0.3)) continue;
-      const hp = h.def.pos;
-      const dHere = Math.hypot(hp.x - p.x, hp.z - p.z);
-      const onIt =
-        Math.abs(p.x - hp.x) < h.def.size.x / 2 + 0.8 && Math.abs(p.z - hp.z) < h.def.size.z / 2 + 0.8;
-      if (!onIt && dHere < Math.max(h.def.size.x, h.def.size.z) / 2 + 2.5) return true;
+    // Crushers: do not walk under one that is low or coming down.
+    const feet = p.y - FEET_OFFSET;
+    for (const m of sim.movers) {
+      if (m.def.kind !== 'crusher') continue;
+      const hx = m.def.size.x / 2;
+      const hz = m.def.size.z / 2;
+      const under = Math.abs(p.x - m.pos.x) < hx + 0.3 && Math.abs(p.z - m.pos.z) < hz + 0.3;
+      if (under) continue;
+      const near = Math.abs(p.x - m.pos.x) < hx + 1.6 && Math.abs(p.z - m.pos.z) < hz + 1.6;
+      const bottom = m.pos.y - m.def.size.y / 2 - feet;
+      const towards = Math.hypot(m.pos.x - tr.x, m.pos.z - tr.z) < Math.hypot(p.x - tr.x, p.z - tr.z);
+      if (near && towards && (bottom < 2.2 || m.delta.y < 0)) return true;
     }
     return false;
   }
