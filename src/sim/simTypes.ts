@@ -37,6 +37,8 @@ export interface SimEvent {
 export interface MoverState {
   def: MoverDef;
   pos: Vec3;
+  /** Position at the start of the last step (for render interpolation). */
+  prev: Vec3;
   delta: Vec3;
   collider: RAPIER.Collider;
 }
@@ -52,6 +54,7 @@ export interface EnemyState {
   def: EnemyDef;
   type: EnemyDef['type'];
   pos: Vec3;
+  prev: Vec3;
   vel: Vec3;
   home: Vec3;
   alive: boolean;
@@ -111,6 +114,8 @@ export interface Meteor {
 
 export interface PlayerState {
   pos: Vec3;
+  /** Position at the start of the last step (for render interpolation). */
+  prev: Vec3;
   hp: number;
   invuln: number;
   dead: boolean;

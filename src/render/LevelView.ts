@@ -38,6 +38,15 @@ interface EnemyView {
 
 const UP = new Vector3(0, 1, 0);
 
+type P3 = { x: number; y: number; z: number };
+/** out = a + (b - a) * t, without allocating. */
+function lerpInto(out: P3, a: P3, b: P3, t: number): P3 {
+  out.x = a.x + (b.x - a.x) * t;
+  out.y = a.y + (b.y - a.y) * t;
+  out.z = a.z + (b.z - a.z) * t;
+  return out;
+}
+
 const CRUMBLE_COLORS: Record<ThemeId, { top: string; side: string; under: string }> = {
   moon: { top: '#c9a27a', side: '#8a6040', under: '#5a3a24' },
   ice: { top: '#bfe6ff', side: '#6a9cc4', under: '#3a5f86' },
@@ -81,6 +90,8 @@ export class LevelView {
   private readonly tmpS = new Vector3();
   private readonly tmpP = new Vector3();
   private emitTimer = 0;
+  private readonly heroPos = { x: 0, y: 0, z: 0 };
+  private readonly tmpV = { x: 0, y: 0, z: 0 };
 
   constructor(
     readonly def: LevelDef,
@@ -619,17 +630,23 @@ export class LevelView {
     }
   }
 
-  update(dt: number, camPos: Vector3): void {
+  /**
+   * @param alpha fraction of a simulation step since the last one (0..1). Positions are
+   *   interpolated between the previous and current step so motion is smooth on any
+   *   refresh rate (the simulation runs at a fixed 120 Hz).
+   */
+  update(dt: number, camPos: Vector3, alpha = 1): void {
     this.time += dt;
     const sim = this.sim;
     const t = this.time;
     const pl = sim.player;
     const motor = sim.motor;
+    const hp = lerpInto(this.heroPos, pl.prev, pl.pos, alpha);
 
     this.sky.update(dt, camPos.x, camPos.y, camPos.z);
 
     // Hero.
-    this.robot.root.position.set(pl.pos.x, pl.pos.y - FEET_OFFSET, pl.pos.z);
+    this.robot.root.position.set(hp.x, hp.y - FEET_OFFSET, hp.z);
     this.robot.update(dt, {
       speed: Math.hypot(motor.vel.x, motor.vel.z),
       grounded: motor.grounded,
@@ -651,10 +668,10 @@ export class LevelView {
 
     // Landing shadow (shows exactly where you will land).
     if (pl.shadowY !== null && !pl.dead) {
-      const h = pl.pos.y - FEET_OFFSET - pl.shadowY;
+      const h = hp.y - FEET_OFFSET - pl.shadowY;
       const s = Math.max(0.35, 1 - h * 0.05);
       this.shadow.visible = true;
-      this.shadow.position.set(pl.pos.x, pl.shadowY + 0.03, pl.pos.z);
+      this.shadow.position.set(hp.x, pl.shadowY + 0.03, hp.z);
       this.shadow.scale.setScalar(s);
     } else this.shadow.visible = false;
 
@@ -665,42 +682,37 @@ export class LevelView {
       if (motor.dashing) {
         for (let i = 0; i < 2; i++)
           this.particles.emit(
-            pl.pos.x,
-            pl.pos.y + (Math.random() - 0.5) * 0.6,
-            pl.pos.z,
+            hp.x,
+            hp.y + (Math.random() - 0.5) * 0.6,
+            hp.z,
             this.robot.trailColor,
             0.18,
             0.45,
           );
       } else if (!motor.grounded && motor.vel.y > 3) {
         this.particles.emit(
-          pl.pos.x - Math.sin(motor.facing) * 0.3,
-          pl.pos.y - 0.4,
-          pl.pos.z - Math.cos(motor.facing) * 0.3,
+          hp.x - Math.sin(motor.facing) * 0.3,
+          hp.y - 0.4,
+          hp.z - Math.cos(motor.facing) * 0.3,
           this.robot.trailColor,
           0.09,
           0.3,
           -2,
         );
       } else if (motor.grounded && Math.hypot(motor.vel.x, motor.vel.z) > 5 && Math.random() < 0.25) {
-        this.particles.emit(
-          pl.pos.x,
-          pl.pos.y - FEET_OFFSET + 0.05,
-          pl.pos.z,
-          this.theme.dust,
-          0.08,
-          0.35,
-          0.6,
-        );
+        this.particles.emit(hp.x, hp.y - FEET_OFFSET + 0.05, hp.z, this.theme.dust, 0.08, 0.35, 0.6);
       }
     }
 
     // Sun follows the hero so the shadow frustum stays tight.
-    this.sun.position.set(pl.pos.x + 18, pl.pos.y + 32, pl.pos.z + 10);
-    this.sun.target.position.set(pl.pos.x, pl.pos.y, pl.pos.z);
+    this.sun.position.set(hp.x + 18, hp.y + 32, hp.z + 10);
+    this.sun.target.position.set(hp.x, hp.y, hp.z);
 
     // Movers & crumbles.
-    sim.movers.forEach((m, i) => this.movers[i]!.position.set(m.pos.x, m.pos.y, m.pos.z));
+    sim.movers.forEach((m, i) => {
+      const p = lerpInto(this.tmpV, m.prev, m.pos, alpha);
+      this.movers[i]!.position.set(p.x, p.y, p.z);
+    });
     sim.crumbles.forEach((c, i) => {
       const g = this.crumbles[i]!;
       const p = c.def.pos;
@@ -783,7 +795,8 @@ export class LevelView {
         v.group.visible = false;
         continue;
       }
-      v.group.position.set(e.pos.x, e.pos.y, e.pos.z);
+      const ep = lerpInto(this.tmpV, e.prev, e.pos, alpha);
+      v.group.position.set(ep.x, ep.y, ep.z);
       if (!e.alive) {
         const s = Math.max(0.001, 1 - e.timer * 4);
         v.group.scale.set(s * 1.3, s * 0.3, s * 1.3);
@@ -913,6 +926,41 @@ export class LevelView {
       this.dust.setMatrixAt(i, this.tmpM);
     }
     this.dust.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * A group containing one mesh for every geometry/material combination that can appear
+   * later in the level (projectiles, alternate laser/beacon/portal states, summoned
+   * drones…). Compiling it during loading avoids shader/pipeline compilation hitches
+   * mid-game. Remove it again after `compileAsync`.
+   */
+  buildPrewarm(): Group {
+    const lib = this.lib;
+    const g = new Group();
+    const pairs: [BufferGeometry, Material][] = [
+      [lib.g.bolt, lib.m.bolt],
+      [lib.g.shard, lib.m.shard],
+      [lib.g.shockwave, lib.m.shockwave],
+      [lib.g.marker, lib.m.marker],
+      [lib.g.rock, lib.m.rock],
+      [lib.g.laser, lib.m.laser],
+      [lib.g.laser, lib.m.laserWarn],
+      [lib.g.plate, lib.m.electric],
+      [lib.g.plate, lib.m.electricOff],
+      [lib.g.beacon, lib.m.green],
+      [lib.g.beacon, lib.m.redDim],
+      [lib.g.portalRing, lib.m.portalRing],
+      [lib.g.portalRing, lib.m.portalLocked],
+      [lib.g.portalDisc, lib.m.portal],
+      [lib.g.beam, lib.m.beam],
+      [lib.g.core, lib.m.core],
+      [lib.g.core, lib.m.coreGhost],
+    ];
+    for (const [geo, mat] of pairs) g.add(new Mesh(geo, mat));
+    g.add(lib.drone(), lib.turret(), lib.hopper(), lib.spiker());
+    // Keep it in front of the camera but tiny, so frustum culling cannot skip it.
+    g.scale.setScalar(0.001);
+    return g;
   }
 
   setSkin(skin: Skin): void {

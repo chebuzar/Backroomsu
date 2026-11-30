@@ -82,7 +82,14 @@ export class Autopilot {
   next(sim: LevelSim): MotorInput {
     const out = emptyInput();
     const route = sim.def.route ?? [];
-    if (!route.length || sim.finished || sim.player.dead) return out;
+    if (sim.player.dead) {
+      // Forget where we were: after respawning we must first land and re-localise.
+      this.lastNode = -1;
+      this.holdJump = 0;
+      return out;
+    }
+    if (!route.length || sim.finished) return out;
+    if (this.lastNode === -1 && !sim.motor.grounded) return out;
     const p = sim.player.pos;
     const feet = p.y - FEET_OFFSET;
     const m = sim.motor;

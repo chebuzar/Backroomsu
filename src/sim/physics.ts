@@ -3,6 +3,14 @@ import type { Vec3 } from '../core/vec3';
 import { PLAYER } from './constants';
 import type { SurfaceKind } from './levelTypes';
 
+/** Normal nudge that stops the capsule snagging on seams between touching platforms. */
+export const SEAM_NUDGE = 0.02;
+
+/** Sharp-edged box collider (rounded boxes made the controller stall on flat ground). */
+function roundedBox(size: Vec3): RAPIER.ColliderDesc {
+  return RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2);
+}
+
 let initPromise: Promise<void> | null = null;
 
 /** Loads the Rapier WASM module once. */
@@ -21,6 +29,8 @@ export interface SurfaceTag {
 export interface MoveResult {
   moved: Vec3;
   grounded: boolean;
+  /** Horizontal normal (pointing at the hero) of a wall we pushed against, if any. */
+  wallNormal: Vec3 | null;
 }
 
 export interface RayHit {
@@ -36,6 +46,8 @@ export class PhysicsWorld {
   readonly playerCollider: RAPIER.Collider;
   private readonly playerShape: RAPIER.Capsule;
   private snapEnabled = true;
+  private nudge = SEAM_NUDGE;
+  private readonly collision = new RAPIER.CharacterCollision();
   private readonly identityRot = { x: 0, y: 0, z: 0, w: 1 };
 
   constructor(spawn: Vec3, dt: number) {
@@ -54,17 +66,16 @@ export class PhysicsWorld {
     this.controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     this.controller.setMinSlopeSlideAngle((40 * Math.PI) / 180);
     this.controller.enableAutostep(0.32, 0.15, false);
+    // Nudge the capsule off contact normals so it never snags on the edge of a neighbouring
+    // box at platform seams (P0 "hero randomly stops" bug, see BUGS.md #1).
+    this.controller.setNormalNudgeFactor(SEAM_NUDGE);
     this.controller.enableSnapToGround(0.28);
     this.controller.setSlideEnabled(true);
     this.controller.setApplyImpulsesToDynamicBodies(false);
   }
 
   addStaticBox(center: Vec3, size: Vec3, rotY: number, tag: SurfaceTag): RAPIER.Collider {
-    const desc = RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setTranslation(
-      center.x,
-      center.y,
-      center.z,
-    );
+    const desc = roundedBox(size).setTranslation(center.x, center.y, center.z);
     if (rotY) desc.setRotation({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) });
     const c = this.world.createCollider(desc);
     this.tags.set(c.handle, tag);
@@ -73,13 +84,7 @@ export class PhysicsWorld {
 
   /** A moving box (platform / crusher); move it with `collider.setTranslation`. */
   addMovingBox(center: Vec3, size: Vec3, tag: SurfaceTag): RAPIER.Collider {
-    const collider = this.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setTranslation(
-        center.x,
-        center.y,
-        center.z,
-      ),
-    );
+    const collider = this.world.createCollider(roundedBox(size).setTranslation(center.x, center.y, center.z));
     this.tags.set(collider.handle, tag);
     return collider;
   }
@@ -99,7 +104,13 @@ export class PhysicsWorld {
   }
 
   /** Collision-resolved movement of the player capsule. Does not apply it yet. */
-  movePlayer(desired: Vec3, allowSnap: boolean): MoveResult {
+  movePlayer(desired: Vec3, allowSnap: boolean, againstWall = false): MoveResult {
+    // While genuinely pushing into a wall the nudge would make the hero vibrate; turn it off.
+    const nudge = againstWall ? 0 : SEAM_NUDGE;
+    if (nudge !== this.nudge) {
+      this.controller.setNormalNudgeFactor(nudge);
+      this.nudge = nudge;
+    }
     if (allowSnap !== this.snapEnabled) {
       if (allowSnap) this.controller.enableSnapToGround(0.28);
       else this.controller.disableSnapToGround();
@@ -111,7 +122,20 @@ export class PhysicsWorld {
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
     );
     const m = this.controller.computedMovement();
-    return { moved: { x: m.x, y: m.y, z: m.z }, grounded: this.controller.computedGrounded() };
+    let wallNormal: Vec3 | null = null;
+    const n = this.controller.numComputedCollisions();
+    for (let i = 0; i < n; i++) {
+      const c = this.controller.computedCollision(i, this.collision);
+      if (!c) continue;
+      const nn = c.normal1; // obstacle surface normal, pointing at the hero
+      const h = Math.hypot(nn.x, nn.z);
+      // Steep surface that opposes the intended movement.
+      if (Math.abs(nn.y) < 0.35 && h > 0.5 && nn.x * desired.x + nn.z * desired.z < 0) {
+        wallNormal = { x: nn.x / h, y: 0, z: nn.z / h };
+        break;
+      }
+    }
+    return { moved: { x: m.x, y: m.y, z: m.z }, grounded: this.controller.computedGrounded(), wallNormal };
   }
 
   step(): void {

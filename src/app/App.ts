@@ -21,7 +21,8 @@ import { AutoQuality, PRESETS, initialAutoLevel, type QualityLevel } from '../qu
 import { detectLanguage, setLanguage, t } from '../i18n/i18n';
 import type { SimEvent } from '../sim/simTypes';
 import { Autopilot } from '../sim/bot';
-import type { Vector3 } from 'three/webgpu';
+import { Vector3 } from 'three/webgpu';
+import { PerfRecorder } from '../debug/perf';
 
 type State = 'menu' | 'loading' | 'playing' | 'paused' | 'victory';
 
@@ -78,6 +79,11 @@ export class App {
   /** Count of frames rendered (exposed for e2e smoke tests). */
   frames = 0;
   private menuView: 'menu' | 'shop' | 'map' = 'menu';
+  /** Frame-time recorder (read by performance tests through the test API). */
+  readonly perf = new PerfRecorder();
+  private readonly lastHero = new Vector3();
+  /** Debug A/B switches (?nointerp, ?noprewarm) used to prove the P0 fixes with numbers. */
+  private readonly flags = new URLSearchParams(location.search);
 
   constructor(
     private readonly renderer: GameRenderer,
@@ -257,6 +263,7 @@ export class App {
       this.menuScene.root.visible = false;
       this.view.attach(this.renderer.scene);
       this.rig.snap(def.spawn, def.spawnYaw);
+      if (!this.flags.has('noprewarm')) await this.prewarm(this.view);
       this.particles.clear();
       this.stepper.reset();
       this.finishTimer = 0;
@@ -278,6 +285,23 @@ export class App {
     } finally {
       this.lastTime = performance.now();
       setTimeout(() => this.fade.classList.remove('on'), 50);
+    }
+  }
+
+  /** Compiles every shader / pipeline the level can need while the fade covers the screen. */
+  private async prewarm(view: LevelView): Promise<void> {
+    const group = view.buildPrewarm();
+    const cam = this.renderer.camera;
+    group.position.copy(cam.position).add(cam.getWorldDirection(new Vector3()).multiplyScalar(2));
+    this.renderer.scene.add(group);
+    try {
+      await this.renderer.renderer.compileAsync(this.renderer.scene, cam);
+      // One real frame also builds the post-processing pipeline for this scene.
+      this.renderer.render();
+    } catch (err) {
+      console.warn('Shader prewarm failed', err);
+    } finally {
+      group.removeFromParent();
     }
   }
 
@@ -374,7 +398,9 @@ export class App {
 
   // ---------------------------------------------------------------------------
   private frame(now: number): void {
-    const dt = Math.min(0.1, Math.max(0, (now - this.lastTime) / 1000));
+    const cpuStart = performance.now();
+    const rawDt = now - this.lastTime;
+    const dt = Math.min(0.1, Math.max(0, rawDt / 1000));
     this.lastTime = now;
     this.frames++;
     const input = this.input.poll(dt);
@@ -393,6 +419,13 @@ export class App {
 
     this.particles.update(this.state === 'paused' ? 0 : dt);
     this.renderer.render();
+
+    if (this.state === 'playing' && this.view) {
+      const r = this.view.robot.root.position;
+      const step = this.lastHero.distanceTo(r);
+      this.lastHero.copy(r);
+      this.perf.push(rawDt, performance.now() - cpuStart, step);
+    }
 
     // Adaptive quality & FPS counter.
     if (dt > 0) this.fpsSmooth += (1 / dt - this.fpsSmooth) * 0.05;
@@ -432,7 +465,7 @@ export class App {
 
     const boss = sim.boss;
     const camTarget = {
-      pos: sim.player.pos,
+      pos: this.interpPlayer(sim),
       vel: sim.motor.vel,
       grounded: sim.motor.grounded,
       wide: !!boss && boss.active,
@@ -447,7 +480,7 @@ export class App {
       c.position.y += (Math.random() - 0.5) * this.shake;
       this.shake = Math.max(0, this.shake - dt * 2.5);
     }
-    view.update(dt, this.renderer.camera.position);
+    view.update(dt, this.renderer.camera.position, this.flags.has('nointerp') ? 1 : this.stepper.alpha);
 
     // HUD.
     const hud = this.ui.hud;
@@ -468,6 +501,18 @@ export class App {
       this.finishTimer += dt;
       if (this.finishTimer > 1.1) this.finishLevel();
     }
+  }
+
+  private readonly heroInterp = { x: 0, y: 0, z: 0 };
+
+  /** Hero position interpolated between the last two simulation steps. */
+  private interpPlayer(sim: LevelSim): { x: number; y: number; z: number } {
+    const a = this.flags.has('nointerp') ? 1 : this.stepper.alpha;
+    const { prev, pos } = sim.player;
+    this.heroInterp.x = prev.x + (pos.x - prev.x) * a;
+    this.heroInterp.y = prev.y + (pos.y - prev.y) * a;
+    this.heroInterp.z = prev.z + (pos.z - prev.z) * a;
+    return this.heroInterp;
   }
 
   private updateHint(dt: number): void {

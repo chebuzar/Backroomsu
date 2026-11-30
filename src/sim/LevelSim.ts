@@ -1,5 +1,5 @@
 import type { Vec3 } from '../core/vec3';
-import { add, dist, distPointSegment, distSegmentSegment, distXZ, sub } from '../core/vec3';
+import { add, copyInto, dist, distPointSegment, distSegmentSegment, distXZ, sub } from '../core/vec3';
 import { rng } from '../core/math';
 import { FEET_OFFSET, PLAYER, RESPAWN_DELAY, SIM_DT } from './constants';
 import { PlayerMotor, type MotorEvent, type MotorInput } from './motor';
@@ -77,6 +77,7 @@ export class LevelSim {
     this.motor.reset(def.spawnYaw);
     this.player = {
       pos: { ...def.spawn },
+      prev: { ...def.spawn },
       hp: PLAYER.maxHp,
       invuln: 0,
       dead: false,
@@ -93,7 +94,7 @@ export class LevelSim {
     def.movers.forEach((m, i) => {
       const p = pathPosition(m.path, m.speed, 0, m.mode, m.wait, m.phase);
       const collider = this.physics.addMovingBox(p, m.size, { kind: 'mover', index: i });
-      this.movers.push({ def: m, pos: p, delta: { x: 0, y: 0, z: 0 }, collider });
+      this.movers.push({ def: m, pos: p, prev: { ...p }, delta: { x: 0, y: 0, z: 0 }, collider });
     });
     def.crumbles.forEach((c, i) => {
       const collider = this.physics.addStaticBox(c.pos, c.size, 0, { kind: 'crumble', index: i });
@@ -123,6 +124,7 @@ export class LevelSim {
       def: e,
       type: e.type,
       pos: { ...start },
+      prev: { ...start },
       vel: { x: 0, y: 0, z: 0 },
       home: { ...start },
       alive: true,
@@ -165,6 +167,7 @@ export class LevelSim {
         };
         const e = this.makeEnemy(def, true);
         e.pos = { ...pos };
+        e.prev = { ...pos };
         this.enemies.push(e);
       },
       emit: (type, pos) => this.emit(type, pos),
@@ -196,6 +199,11 @@ export class LevelSim {
     const dt = SIM_DT;
     this.time += dt;
     if (!this.finished) this.playTime += dt;
+
+    // Remember where everything was, so rendering can interpolate between steps.
+    copyInto(this.player.prev, this.player.pos);
+    for (const m of this.movers) copyInto(m.prev, m.pos);
+    for (const e of this.enemies) copyInto(e.prev, e.pos);
 
     // 1. Moving platforms go to their new pose; whoever stands on one rides along.
     for (const m of this.movers) {
@@ -254,8 +262,8 @@ export class LevelSim {
       desired.x += tag.conveyor.x * dt;
       desired.z += tag.conveyor.z * dt;
     }
-    const res = this.physics.movePlayer(desired, this.motor.vel.y <= 0);
-    this.motor.afterMove(desired, res.moved, res.grounded);
+    const res = this.physics.movePlayer(desired, this.motor.vel.y <= 0, this.motor.blockedSteps >= 2);
+    this.motor.afterMove(desired, res.moved, res.grounded, res.wallNormal);
 
     p.pos = add(p.pos, res.moved);
     this.physics.setPlayerPos(p.pos);
@@ -465,6 +473,7 @@ export class LevelSim {
           // Never wander far from home or off ledges.
           if (distXZ(e.pos, e.home) > 4 || e.pos.y < e.home.y - 3) {
             e.pos = { ...e.home };
+            e.prev = { ...e.home };
             e.vel = { x: 0, y: 0, z: 0 };
           }
           e.charge = Math.max(0, e.charge - dt * 3);
@@ -753,6 +762,7 @@ export class LevelSim {
     p.hp = PLAYER.maxHp;
     p.invuln = 1.0;
     p.pos = rp;
+    p.prev = { ...rp };
     p.airTime = 0;
     this.motor.reset(yaw);
     this.physics.setPlayerPos(rp);

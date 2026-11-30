@@ -48,6 +48,9 @@ export class PlayerMotor {
   jumpCuttable = false;
   stun = 0;
   private wasGrounded = false;
+  /** Consecutive steps in which horizontal movement was blocked (a wall, not a seam). */
+  blockedSteps = 0;
+  private wallMemory = 0;
 
   get gravity(): number {
     return PLAYER.gravity * this.gravityScale;
@@ -67,6 +70,8 @@ export class PlayerMotor {
     this.dashTimer = this.dashCooldown = 0;
     this.jumpCuttable = false;
     this.stun = 0;
+    this.blockedSteps = 0;
+    this.wallMemory = 0;
   }
 
   step(dt: number, rawInput: MotorInput, ground: GroundInfo, out: MotorEvent[] = []): MotorEvent[] {
@@ -185,11 +190,25 @@ export class PlayerMotor {
   }
 
   /** Called by the physics layer after collision resolution. */
-  afterMove(desired: Vec3, moved: Vec3, grounded: boolean): void {
-    // Walls absorb horizontal velocity (no "running in place" momentum build-up).
-    if (!this.dashing) {
-      if (Math.abs(desired.x) > 1e-5) this.vel.x *= Math.max(0, Math.min(1, moved.x / desired.x));
-      if (Math.abs(desired.z) > 1e-5) this.vel.z *= Math.max(0, Math.min(1, moved.z / desired.z));
+  afterMove(desired: Vec3, moved: Vec3, grounded: boolean, wallNormal: Vec3 | null = null): void {
+    // Walls: remove only the velocity component pushing into the wall (slide along it), and
+    // only after two consecutive steps of wall contact — a one-step contact such as a seam
+    // between two platforms must never cost the hero momentum (BUGS.md #1).
+    // Wall contact is remembered for a few steps, so contact that flickers on and off (the
+    // controller keeps a tiny gap) still counts as "pressed against a wall".
+    if (wallNormal) {
+      this.blockedSteps++;
+      this.wallMemory = 8;
+    } else if (--this.wallMemory <= 0) {
+      this.blockedSteps = 0;
+      this.wallMemory = 0;
+    }
+    if (wallNormal && !this.dashing && this.blockedSteps >= 2) {
+      const into = this.vel.x * wallNormal.x + this.vel.z * wallNormal.z;
+      if (into < 0) {
+        this.vel.x -= wallNormal.x * into;
+        this.vel.z -= wallNormal.z * into;
+      }
     }
     // Bumped the head on a ceiling: stop rising.
     if (desired.y > 1e-4 && moved.y < desired.y * 0.5 && !grounded) {
