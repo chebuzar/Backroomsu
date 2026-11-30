@@ -9,6 +9,8 @@ const ENVIRONMENT_NOISE = [
   /valid external Instance reference/i,
   /GPU stall due to ReadPixels/i,
   /Automatic fallback to software WebGL/i,
+  // Chromium logs this itself when the machine has no WebGPU adapter (the game then uses WebGL 2).
+  /^No available adapters\.$/,
 ];
 
 function watchConsole(page: Page): string[] {

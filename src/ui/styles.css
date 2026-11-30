@@ -967,3 +967,12 @@ input[type='range'] {
 .big-stars-static .star {
   font-size: 34px;
 }
+
+/* Scrollable column layouts must not squash their rows (rows would overlap). */
+.settings > *,
+.map > *,
+.shop > *,
+.level-card > *,
+.victory > * {
+  flex-shrink: 0;
+}
