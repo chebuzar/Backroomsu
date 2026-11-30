@@ -173,8 +173,9 @@ export class Robot {
     this.bodyMat.roughness = skin.metalness ? 0.25 : 0.45;
     this.bodyMat.transparent = !!skin.ghost;
     this.bodyMat.opacity = skin.ghost ? 0.55 : 1;
-    this.bodyMat.emissive.set(skin.ghost ? skin.glow : '#000000');
-    this.bodyMat.emissiveIntensity = skin.ghost ? 0.35 : 0;
+    // Metallic skins get a faint self-glow: there is no environment map to reflect.
+    this.bodyMat.emissive.set(skin.ghost ? skin.glow : skin.metalness ? skin.body : '#000000');
+    this.bodyMat.emissiveIntensity = skin.ghost ? 0.35 : skin.metalness ? 0.22 : 0;
     this.bodyMat.needsUpdate = true;
     this.accentMat.color.set(skin.accent);
     this.accentMat.emissive.set(skin.id === 'lava' ? skin.accent : '#000000');

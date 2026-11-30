@@ -985,3 +985,16 @@ input[type='range'] {
 .hud .top-bar > :not(.icon-btn) {
   pointer-events: none;
 }
+.world {
+  background: rgba(14, 12, 40, 0.86);
+}
+/* Wide screens: the shop grid takes the left side, the 3D preview of the hero the right. */
+@media (min-width: 900px) and (orientation: landscape) {
+  .shop {
+    align-self: flex-start;
+    width: min(760px, 58vw);
+  }
+  .shop-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}

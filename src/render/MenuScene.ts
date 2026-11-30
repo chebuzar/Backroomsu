@@ -105,7 +105,11 @@ export class MenuScene {
       grounded: true,
       vy: 0,
       dashing: false,
-      facing: Math.sin(t * 0.4) * 0.5 + (this.view === 'shop' ? 0.35 : 0.6),
+      // Face the camera in the shop (to show off the skin), look around elsewhere.
+      facing:
+        this.view === 'shop'
+          ? 0.5 + Math.sin(this.camAngle) * 0.35 + Math.sin(t * 0.6) * 0.35
+          : Math.sin(t * 0.4) * 0.5 + 0.6,
       land: 0,
       hurtBlink: false,
     });
@@ -118,6 +122,7 @@ export class MenuScene {
       this.crystals.setMatrixAt(i, this.m);
     }
     this.crystals.instanceMatrix.needsUpdate = true;
+    this.crystals.visible = this.view !== 'shop';
 
     const targetDist = this.view === 'shop' ? 4.2 : this.view === 'map' ? 13 : 8;
     const targetHeight = this.view === 'shop' ? 1.2 : this.view === 'map' ? 5 : 1.8;
@@ -126,9 +131,9 @@ export class MenuScene {
     this.camAngle += dt * (this.view === 'shop' ? 0.05 : 0.1);
     const a = 0.5 + Math.sin(this.camAngle) * 0.35;
     camera.position.set(Math.sin(a) * this.camDist, this.camHeight, Math.cos(a) * this.camDist);
-    // Keep the hero slightly right of centre in the main menu so the title has room.
-    const look =
-      this.view === 'menu' ? new Vector3(-Math.cos(a) * 3.4, 1.4, Math.sin(a) * 3.4) : new Vector3(0, 0.8, 0);
+    // Keep the hero right of centre: the menu text / shop grid sit on the left.
+    const side = this.view === 'menu' ? 3.4 : this.view === 'shop' ? 2.6 : 0;
+    const look = new Vector3(-Math.cos(a) * side, this.view === 'map' ? 0.8 : 1.2, Math.sin(a) * side);
     camera.lookAt(look);
     this.sky.update(dt, camera.position.x, camera.position.y, camera.position.z);
   }
