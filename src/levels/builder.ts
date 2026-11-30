@@ -1,6 +1,7 @@
 import type { Vec3 } from '../core/vec3';
 import type {
   BossType,
+  RouteNode,
   DecorKind,
   EnemyDef,
   LevelDef,
@@ -62,7 +63,21 @@ export class LevelBuilder {
       hazards: [],
       hints: [],
       decor: [],
+      route: [],
     };
+  }
+
+  private record(node: RouteNode): void {
+    if (this.stack.length === 0 || this.forceRoute) this.def.route!.push(node);
+  }
+
+  /** When true, nodes are recorded on the main route even inside push()/pop(). */
+  forceRoute = false;
+
+  /** Sets the size used by gap helpers (e.g. after moving the cursor onto a mover's end point). */
+  size(w: number, d: number): this {
+    this.curSize = [w, d];
+    return this;
   }
 
   private rel(d: V): Vec3 {
@@ -88,6 +103,13 @@ export class LevelBuilder {
     if (o.conveyor) solid.conveyor = { x: o.conveyor[0], y: 0, z: o.conveyor[1] };
     if (o.conveyor) solid.kind = 'conveyor';
     this.def.solids.push(solid);
+    this.record({
+      kind: 'solid',
+      index: this.def.solids.length - 1,
+      top: { x: top[0], y: top[1], z: top[2] },
+      w,
+      d,
+    });
     this.cur = { x: top[0], y: top[1], z: top[2] };
     this.curSize = [w, d];
     return this;
@@ -96,6 +118,49 @@ export class LevelBuilder {
   /** Platform relative to the cursor. */
   p(dx: number, dy: number, dz: number, w = 3, d = 3, o: PlatOpts = {}): this {
     return this.pa([this.cur.x + dx, this.cur.y + dy, this.cur.z + dz], w, d, o);
+  }
+
+  /** Next platform along +z with an edge-to-edge `gap` (dx shifts sideways). */
+  n(gap: number, dy: number, w = 3, d = 3, dx = 0, o: PlatOpts = {}): this {
+    return this.p(dx, dy, this.curSize[1] / 2 + gap + d / 2, w, d, o);
+  }
+
+  /** Next platform along ±x with an edge-to-edge `gap` (dz shifts forward). */
+  nx(dir: 1 | -1, gap: number, dy: number, w = 3, d = 3, dz = 0, o: PlatOpts = {}): this {
+    return this.p(dir * (this.curSize[0] / 2 + gap + w / 2), dy, dz, w, d, o);
+  }
+
+  /** Crumbling platform along +z with an edge-to-edge gap. */
+  cn(gap: number, dy: number, w = 2.6, d = 2.6, dx = 0): this {
+    return this.crumble(dx, dy, this.curSize[1] / 2 + gap + d / 2, w, d);
+  }
+
+  /** Moving platform that starts `gap` after the current edge and travels `travel` m along +z. */
+  mn(gap: number, travel: number, dy: number, w = 3, d = 3, speed = 2.5, wait = 0.9, dx = 0): this {
+    const z0 = this.curSize[1] / 2 + gap + d / 2;
+    return this.mover([dx, dy, z0], [dx, dy, z0 + travel], w, d, speed, wait);
+  }
+
+  /** Moving platform along ±x starting `gap` after the current edge. */
+  mnx(
+    dir: 1 | -1,
+    gap: number,
+    travel: number,
+    dy: number,
+    w = 3,
+    d = 3,
+    speed = 2.5,
+    wait = 0.9,
+    dz = 0,
+  ): this {
+    const x0 = dir * (this.curSize[0] / 2 + gap + w / 2);
+    return this.mover([x0, dy, dz], [x0 + dir * travel, dy, dz], w, d, speed, wait);
+  }
+
+  /** Elevator: rises `rise` metres starting `gap` after the current edge. */
+  lift(gap: number, rise: number, w = 3, d = 3, speed = 2, wait = 1.2, dx = 0): this {
+    const z0 = this.curSize[1] / 2 + gap + d / 2;
+    return this.mover([dx, 0, z0], [dx, rise, z0], w, d, speed, wait);
   }
 
   /** A wall / obstacle box that does not move the cursor (bottom at cursor top + dy). */
@@ -113,6 +178,24 @@ export class LevelBuilder {
       size: { x: w, y: h, z: d },
       kind,
     });
+    return this;
+  }
+
+  private stack: { cur: Vec3; size: [number, number] }[] = [];
+
+  /** Remembers the cursor (for side branches with hidden cores). */
+  push(): this {
+    this.stack.push({ cur: { ...this.cur }, size: [...this.curSize] });
+    return this;
+  }
+
+  /** Returns to the last remembered cursor. */
+  pop(): this {
+    const s = this.stack.pop();
+    if (s) {
+      this.cur = s.cur;
+      this.curSize = s.size;
+    }
     return this;
   }
 
@@ -137,6 +220,7 @@ export class LevelBuilder {
       mode: 'pingpong',
       ...extra,
     });
+    this.record({ kind: 'mover', index: this.def.movers.length - 1, top: this.rel(from), w, d });
     this.cur = this.rel(to);
     this.curSize = [w, d];
     return this;
@@ -151,6 +235,7 @@ export class LevelBuilder {
       return v;
     });
     this.def.movers.push({ size: { x: w, y: h, z: d }, path: pts, speed, wait: 0.3, mode: 'loop', phase });
+    this.record({ kind: 'mover', index: this.def.movers.length - 1, top: this.rel(points[0]!), w, d });
     return this;
   }
 
@@ -173,6 +258,7 @@ export class LevelBuilder {
   crumble(dx: number, dy: number, dz: number, w = 2.5, d = 2.5): this {
     const top = this.rel([dx, dy, dz]);
     this.def.crumbles.push({ pos: { x: top.x, y: top.y - 0.3, z: top.z }, size: { x: w, y: 0.6, z: d } });
+    this.record({ kind: 'crumble', index: this.def.crumbles.length - 1, top: { ...top }, w, d });
     this.cur = top;
     this.curSize = [w, d];
     return this;
@@ -306,6 +392,7 @@ export class LevelBuilder {
       });
     }
     this.def.boss = { type, center: c, radius };
+    this.record({ kind: 'arena', index: -1, top: { ...c }, w: radius * 2, d: radius * 2 });
     this.cur = c;
     this.curSize = [radius * 2, radius * 2];
     return this;

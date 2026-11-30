@@ -38,7 +38,6 @@ export interface MoverState {
   def: MoverDef;
   pos: Vec3;
   delta: Vec3;
-  body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
 }
 

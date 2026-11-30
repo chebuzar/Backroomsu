@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0" stop-color="#3a237e"/>
+      <stop offset="1" stop-color="#0b0820"/>
+    </radialGradient>
+    <linearGradient id="helm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b9c4ff"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a2366"/>
+      <stop offset="1" stop-color="#05081f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g fill="#ffffff" opacity="0.9">
+    <circle cx="96" cy="110" r="5"/><circle cx="420" cy="90" r="4"/><circle cx="440" cy="300" r="3"/>
+    <circle cx="70" cy="330" r="3"/><circle cx="380" cy="430" r="4"/><circle cx="130" cy="440" r="3"/>
+  </g>
+  <path d="M256 60 l14 34 l36 3 l-27 23 l9 35 l-32 -19 l-32 19 l9 -35 l-27 -23 l36 -3z" fill="#ffcf4a"/>
+  <circle cx="256" cy="290" r="140" fill="url(#helm)"/>
+  <rect x="150" y="235" width="212" height="110" rx="55" fill="url(#visor)"/>
+  <rect x="150" y="235" width="212" height="110" rx="55" fill="none" stroke="#3ff0ff" stroke-width="10"/>
+  <circle cx="205" cy="280" r="16" fill="#3ff0ff"/>
+  <circle cx="307" cy="280" r="16" fill="#3ff0ff"/>
+  <line x1="330" y1="160" x2="360" y2="110" stroke="#b9c4ff" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="362" cy="104" r="16" fill="#ff4fd8"/>
+</svg>

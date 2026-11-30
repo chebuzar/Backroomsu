@@ -75,6 +75,17 @@ export interface BossDef {
   radius: number;
 }
 
+/** Main-path waypoint recorded by the level builder (used by the autopilot / level tests). */
+export interface RouteNode {
+  kind: 'solid' | 'mover' | 'crumble' | 'arena';
+  /** Index into solids / movers / crumbles. */
+  index: number;
+  /** Top centre at build time (movers: first path point top). */
+  top: Vec3;
+  w: number;
+  d: number;
+}
+
 export type ThemeId = 'moon' | 'ice' | 'factory';
 
 export interface LevelDef {
@@ -100,4 +111,5 @@ export interface LevelDef {
   hints: HintDef[];
   decor: DecorDef[];
   boss?: BossDef;
+  route?: RouteNode[];
 }

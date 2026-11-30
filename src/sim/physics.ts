@@ -33,7 +33,6 @@ export class PhysicsWorld {
   readonly world: RAPIER.World;
   private readonly controller: RAPIER.KinematicCharacterController;
   private readonly tags = new Map<number, SurfaceTag>();
-  readonly playerBody: RAPIER.RigidBody;
   readonly playerCollider: RAPIER.Collider;
   private readonly playerShape: RAPIER.Capsule;
   private snapEnabled = true;
@@ -43,13 +42,11 @@ export class PhysicsWorld {
     this.world = new RAPIER.World({ x: 0, y: 0, z: 0 });
     this.world.timestep = dt;
 
-    this.playerBody = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y, spawn.z),
-    );
+    // The hero and moving platforms are body-less colliders that we position directly.
+    // (Rapier's character controller misbehaves against kinematic rigid bodies.)
     this.playerShape = new RAPIER.Capsule(PLAYER.halfHeight, PLAYER.radius);
     this.playerCollider = this.world.createCollider(
-      RAPIER.ColliderDesc.capsule(PLAYER.halfHeight, PLAYER.radius),
-      this.playerBody,
+      RAPIER.ColliderDesc.capsule(PLAYER.halfHeight, PLAYER.radius).setTranslation(spawn.x, spawn.y, spawn.z),
     );
 
     this.controller = this.world.createCharacterController(0.02);
@@ -74,20 +71,17 @@ export class PhysicsWorld {
     return c;
   }
 
-  addKinematicBox(
-    center: Vec3,
-    size: Vec3,
-    tag: SurfaceTag,
-  ): { body: RAPIER.RigidBody; collider: RAPIER.Collider } {
-    const body = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(center.x, center.y, center.z),
-    );
+  /** A moving box (platform / crusher); move it with `collider.setTranslation`. */
+  addMovingBox(center: Vec3, size: Vec3, tag: SurfaceTag): RAPIER.Collider {
     const collider = this.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2),
-      body,
+      RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setTranslation(
+        center.x,
+        center.y,
+        center.z,
+      ),
     );
     this.tags.set(collider.handle, tag);
-    return { body, collider };
+    return collider;
   }
 
   tagOf(handle: number | null): SurfaceTag | undefined {
@@ -95,14 +89,13 @@ export class PhysicsWorld {
   }
 
   get playerPos(): Vec3 {
-    const t = this.playerBody.translation();
+    const t = this.playerCollider.translation();
     return { x: t.x, y: t.y, z: t.z };
   }
 
-  /** Teleports the player (respawn). */
+  /** Moves the player collider immediately. */
   setPlayerPos(p: Vec3): void {
-    this.playerBody.setTranslation({ x: p.x, y: p.y, z: p.z }, true);
-    this.playerBody.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z });
+    this.playerCollider.setTranslation({ x: p.x, y: p.y, z: p.z });
   }
 
   /** Collision-resolved movement of the player capsule. Does not apply it yet. */
@@ -121,18 +114,13 @@ export class PhysicsWorld {
     return { moved: { x: m.x, y: m.y, z: m.z }, grounded: this.controller.computedGrounded() };
   }
 
-  /** Schedules the player position for the next world step. */
-  commitPlayer(pos: Vec3): void {
-    this.playerBody.setNextKinematicTranslation(pos);
-  }
-
   step(): void {
     this.world.step();
   }
 
   /** Finds the collider directly below the player's feet (within `maxDist`). */
   groundBelow(maxDist = 0.25): number | null {
-    const t = this.playerBody.translation();
+    const t = this.playerCollider.translation();
     const hit = this.world.castShape(
       t,
       this.identityRot,
@@ -146,28 +134,6 @@ export class PhysicsWorld {
       this.playerCollider,
     );
     return hit ? hit.collider.handle : null;
-  }
-
-  /** True when the player capsule overlaps the given collider. */
-  playerOverlaps(collider: RAPIER.Collider): boolean {
-    let found = false;
-    const t = this.playerBody.translation();
-    this.world.intersectionsWithShape(
-      t,
-      this.identityRot,
-      this.playerShape,
-      (c) => {
-        if (c.handle === collider.handle) {
-          found = true;
-          return false;
-        }
-        return true;
-      },
-      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-      undefined,
-      this.playerCollider,
-    );
-    return found;
   }
 
   raycast(origin: Vec3, dir: Vec3, maxDist: number, includePlayer = false): RayHit | null {

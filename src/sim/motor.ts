@@ -186,6 +186,11 @@ export class PlayerMotor {
 
   /** Called by the physics layer after collision resolution. */
   afterMove(desired: Vec3, moved: Vec3, grounded: boolean): void {
+    // Walls absorb horizontal velocity (no "running in place" momentum build-up).
+    if (!this.dashing) {
+      if (Math.abs(desired.x) > 1e-5) this.vel.x *= Math.max(0, Math.min(1, moved.x / desired.x));
+      if (Math.abs(desired.z) > 1e-5) this.vel.z *= Math.max(0, Math.min(1, moved.z / desired.z));
+    }
     // Bumped the head on a ceiling: stop rising.
     if (desired.y > 1e-4 && moved.y < desired.y * 0.5 && !grounded) {
       this.vel.y = Math.min(this.vel.y, 0);

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- No zoom, cover the notch area (safe-area insets are handled in CSS). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b0820" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Star Hopper" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="description" content="Star Hopper — a low-poly neon 3D platformer. Jump between planets and bring back the stolen energy cores." />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Star Hopper</title>
+  </head>
+  <body>
+    <canvas id="game" aria-label="game"></canvas>
+    <div id="ui"></div>
+    <div id="boot" class="boot">
+      <div class="boot-logo"><span class="boot-star">✦</span></div>
+      <div class="boot-bar"><div class="boot-fill"></div></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

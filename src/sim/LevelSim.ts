@@ -92,8 +92,8 @@ export class LevelSim {
     }
     def.movers.forEach((m, i) => {
       const p = pathPosition(m.path, m.speed, 0, m.mode, m.wait, m.phase);
-      const { body, collider } = this.physics.addKinematicBox(p, m.size, { kind: 'mover', index: i });
-      this.movers.push({ def: m, pos: p, delta: { x: 0, y: 0, z: 0 }, body, collider });
+      const collider = this.physics.addMovingBox(p, m.size, { kind: 'mover', index: i });
+      this.movers.push({ def: m, pos: p, delta: { x: 0, y: 0, z: 0 }, collider });
     });
     def.crumbles.forEach((c, i) => {
       const collider = this.physics.addStaticBox(c.pos, c.size, 0, { kind: 'crumble', index: i });
@@ -197,12 +197,12 @@ export class LevelSim {
     this.time += dt;
     if (!this.finished) this.playTime += dt;
 
-    // 1. Kinematic platforms decide where they go this step.
+    // 1. Moving platforms go to their new pose; whoever stands on one rides along.
     for (const m of this.movers) {
       const np = pathPosition(m.def.path, m.def.speed, this.time, m.def.mode, m.def.wait, m.def.phase);
       m.delta = sub(np, m.pos);
       m.pos = np;
-      m.body.setNextKinematicTranslation(np);
+      m.collider.setTranslation(np);
     }
     this.updateCrumbles(dt);
     this.updateLasersAndHazards();
@@ -212,15 +212,13 @@ export class LevelSim {
       this.player.deadTimer += dt;
       if (this.player.deadTimer >= RESPAWN_DELAY) this.respawn();
     } else if (!this.finished) {
-      this.stepPlayer(dt, input);
-    } else {
-      // Finished: the portal pulls the hero in, no more control.
-      this.physics.commitPlayer(this.player.pos);
+      this.carryAndPush();
+      if (!this.player.dead) this.stepPlayer(dt, input);
     }
 
-    // 3. Physics step moves every kinematic body to its scheduled pose.
+    // 3. Update the broad phase, then find the ground under the hero.
     this.physics.step();
-    if (!this.player.dead) this.resolveMoverPush();
+    if (!this.player.dead) this.probeGround();
 
     // 4. Actors and hazards.
     this.updateEnemies(dt);
@@ -249,30 +247,18 @@ export class LevelSim {
       } else if (e !== 'dashEnd') this.emit(e, p.pos);
     }
 
-    // Platform carry and conveyor belts.
-    let carry = { x: 0, y: 0, z: 0 };
-    if (this.motor.grounded && tag) {
-      if (tag.kind === 'mover' && tag.index !== undefined) carry = { ...this.movers[tag.index]!.delta };
-      if (tag.kind === 'conveyor' && tag.conveyor) {
-        carry = { x: tag.conveyor.x * dt, y: 0, z: tag.conveyor.z * dt };
-      }
-    }
-    if (this.motor.vel.y > 0 && carry.y < 0) carry.y = 0;
-
     const v = this.motor.vel;
     const desired = { x: v.x * dt, y: v.y * dt, z: v.z * dt };
-    // Conveyors are resolved through the controller so belts cannot push you through walls.
-    if (tag?.kind === 'conveyor') {
-      desired.x += carry.x;
-      desired.z += carry.z;
-      carry = { x: 0, y: 0, z: 0 };
+    // Conveyor belts are resolved through the controller so they cannot push you through walls.
+    if (this.motor.grounded && tag?.kind === 'conveyor' && tag.conveyor) {
+      desired.x += tag.conveyor.x * dt;
+      desired.z += tag.conveyor.z * dt;
     }
     const res = this.physics.movePlayer(desired, this.motor.vel.y <= 0);
     this.motor.afterMove(desired, res.moved, res.grounded);
 
-    const newPos = add(add(p.pos, res.moved), carry);
-    p.pos = newPos;
-    this.physics.commitPlayer(newPos);
+    p.pos = add(p.pos, res.moved);
+    this.physics.setPlayerPos(p.pos);
 
     if (res.grounded) {
       p.airTime = 0;
@@ -287,22 +273,42 @@ export class LevelSim {
     if (p.pos.y < this.def.killY) this.kill();
   }
 
-  /** After the physics step: find the ground and push the player out of moving platforms. */
-  private resolveMoverPush(): void {
+  /** True when the hero's capsule (approximated by its AABB) overlaps an axis-aligned box. */
+  private overlapsBox(center: Vec3, size: Vec3, shrink = 0.02): boolean {
+    const p = this.player.pos;
+    return (
+      Math.abs(p.x - center.x) < size.x / 2 + PLAYER.radius - shrink &&
+      Math.abs(p.z - center.z) < size.z / 2 + PLAYER.radius - shrink &&
+      Math.abs(p.y - center.y) < size.y / 2 + FEET_OFFSET - shrink
+    );
+  }
+
+  /** Rides the platform the hero stands on and shoves them out of platforms that run into them. */
+  private carryAndPush(): void {
     const p = this.player;
-    this.groundHandle = this.motor.grounded ? this.physics.groundBelow(0.3) : null;
+    const tag = this.physics.tagOf(this.groundHandle);
+    if (this.motor.grounded && tag?.kind === 'mover' && tag.index !== undefined) {
+      const d = this.movers[tag.index]!.delta;
+      p.pos = add(p.pos, d);
+    }
     for (const m of this.movers) {
       if (m.collider.handle === this.groundHandle) continue;
-      if (Math.abs(m.delta.x) + Math.abs(m.delta.y) + Math.abs(m.delta.z) < 1e-6) continue;
-      if (!this.physics.playerOverlaps(m.collider)) continue;
+      if (Math.abs(m.delta.x) + Math.abs(m.delta.y) + Math.abs(m.delta.z) < 1e-7) continue;
+      if (!this.overlapsBox(m.pos, m.def.size)) continue;
       if (m.def.kind === 'crusher' && m.delta.y < 0 && p.pos.y < m.pos.y) {
         this.kill();
         return;
       }
-      const push = { x: m.delta.x * 1.5, y: Math.max(0, m.delta.y), z: m.delta.z * 1.5 };
-      p.pos = add(p.pos, push);
-      this.physics.setPlayerPos(p.pos);
+      // Push out along the platform's motion.
+      p.pos = add(p.pos, { x: m.delta.x * 1.2, y: Math.max(0, m.delta.y), z: m.delta.z * 1.2 });
     }
+    this.physics.setPlayerPos(p.pos);
+  }
+
+  /** After the physics step: identify the ground collider and the landing-shadow height. */
+  private probeGround(): void {
+    const p = this.player;
+    this.groundHandle = this.motor.grounded ? this.physics.groundBelow(0.3) : null;
     // Ground height under the hero for the landing shadow.
     const hit = this.physics.raycast(
       { x: p.pos.x, y: p.pos.y - FEET_OFFSET + 0.3, z: p.pos.z },
@@ -333,7 +339,7 @@ export class LevelSim {
         c.timer += dt;
         if (c.timer >= CRUMBLE_RESPAWN) {
           c.collider.setEnabled(true);
-          if (this.physics.playerOverlaps(c.collider)) {
+          if (this.overlapsBox(c.def.pos, c.def.size, -0.05)) {
             c.collider.setEnabled(false);
           } else {
             c.state = 'idle';
